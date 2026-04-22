@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>机器人避障寻径可视化演示</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">课程实验基础版</p>
+          <h1>机器人避障寻径可视化演示</h1>
+          <p class="hero-text">
+            支持 BFS 与 A* 算法，展示离散栅格地图上的搜索过程与最终路径。
+          </p>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="panel control-panel">
+          <h2>控制区</h2>
+
+          <label class="field">
+            <span>搜索算法</span>
+            <select id="algorithm-select">
+              <option value="bfs">BFS</option>
+              <option value="astar">A*</option>
+            </select>
+          </label>
+
+          <div class="field">
+            <span>编辑模式</span>
+            <div class="mode-buttons">
+              <button type="button" id="mode-obstacle" class="mode-button active">
+                障碍编辑
+              </button>
+              <button type="button" id="mode-start" class="mode-button">
+                设置起点
+              </button>
+              <button type="button" id="mode-goal" class="mode-button">
+                设置终点
+              </button>
+            </div>
+          </div>
+
+          <label class="field">
+            <span>动画速度</span>
+            <div class="speed-row">
+              <input id="speed-range" type="range" min="1" max="100" value="55" />
+              <strong id="speed-value">中等</strong>
+            </div>
+          </label>
+
+          <div class="action-row">
+            <button type="button" id="search-button" class="primary-button">
+              开始搜索
+            </button>
+            <button type="button" id="reset-button" class="secondary-button">
+              重置地图
+            </button>
+          </div>
+
+          <p class="tip">
+            点击网格可编辑地图。障碍编辑模式下可切换障碍；设置起点或终点时会自动避免与障碍冲突。
+          </p>
+        </section>
+
+        <section class="panel map-panel">
+          <div class="panel-header">
+            <h2>地图展示区</h2>
+            <span id="map-size-label">10 × 10</span>
+          </div>
+          <div class="grid-wrapper">
+            <div id="grid" class="grid" aria-label="离散栅格地图"></div>
+          </div>
+        </section>
+
+        <aside class="side-column">
+          <section class="panel result-panel">
+            <h2>结果信息区</h2>
+            <dl class="result-list">
+              <div>
+                <dt>搜索状态</dt>
+                <dd id="result-status">等待开始</dd>
+              </div>
+              <div>
+                <dt>当前算法</dt>
+                <dd id="result-algorithm">-</dd>
+              </div>
+              <div>
+                <dt>路径长度</dt>
+                <dd id="result-path-length">-</dd>
+              </div>
+              <div>
+                <dt>访问节点数</dt>
+                <dd id="result-visited-count">-</dd>
+              </div>
+              <div>
+                <dt>运行时间</dt>
+                <dd id="result-runtime">-</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="panel legend-panel">
+            <h2>图例</h2>
+            <ul class="legend-list">
+              <li><span class="legend-swatch free"></span>空白区域</li>
+              <li><span class="legend-swatch obstacle"></span>障碍物</li>
+              <li><span class="legend-swatch start"></span>起点</li>
+              <li><span class="legend-swatch goal"></span>终点</li>
+              <li><span class="legend-swatch visited"></span>已访问节点</li>
+              <li><span class="legend-swatch path"></span>最终路径</li>
+            </ul>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
