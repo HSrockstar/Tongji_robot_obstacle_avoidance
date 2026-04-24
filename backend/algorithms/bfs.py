@@ -5,7 +5,12 @@ from __future__ import annotations
 from collections import deque
 from time import perf_counter
 
-from backend.algorithms.common import SearchResult, build_metrics, reconstruct_path
+from backend.algorithms.common import (
+    NodeTraceDetail,
+    SearchResult,
+    build_metrics,
+    reconstruct_path,
+)
 from backend.grid_map import GridMap
 
 
@@ -17,6 +22,7 @@ def bfs_search(grid_map: GridMap) -> SearchResult:
     discovered = {grid_map.start}
     parent: dict[tuple[int, int], tuple[int, int]] = {}
     visited_order: list[tuple[int, int]] = []
+    node_details = {grid_map.start: NodeTraceDetail()}
     success = False
 
     while queue:
@@ -33,6 +39,7 @@ def bfs_search(grid_map: GridMap) -> SearchResult:
 
             discovered.add(neighbor)
             parent[neighbor] = current
+            node_details[neighbor] = NodeTraceDetail(parent=current)
             queue.append(neighbor)
 
     path = reconstruct_path(parent, grid_map.start, grid_map.goal) if success else []
@@ -43,6 +50,7 @@ def bfs_search(grid_map: GridMap) -> SearchResult:
         success=success,
         path=path,
         visited_order=visited_order,
+        node_details=node_details,
         metrics=build_metrics(path, visited_order, runtime),
         message=message,
     )

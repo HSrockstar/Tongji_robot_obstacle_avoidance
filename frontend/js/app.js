@@ -1,5 +1,5 @@
 import { playSearchAnimation } from "./animation.js";
-import { fetchDefaultMap, runSearch } from "./api.js";
+import { fetchMap, fetchScenes, runSearch } from "./api.js";
 import {
   RESULT_PLACEHOLDER,
   SPEED_LABELS,
@@ -12,9 +12,10 @@ import {
   markVisited,
   renderGrid,
   resetSearchClasses,
-} from "./grid.js";
+} from "./grid.js?v=20260424-label-fit";
 
 const elements = {
+  sceneSelect: document.querySelector("#scene-select"),
   algorithmSelect: document.querySelector("#algorithm-select"),
   modeObstacleButton: document.querySelector("#mode-obstacle"),
   modeStartButton: document.querySelector("#mode-start"),
@@ -30,9 +31,18 @@ const elements = {
   resultPathLength: document.querySelector("#result-path-length"),
   resultVisitedCount: document.querySelector("#result-visited-count"),
   resultRuntime: document.querySelector("#result-runtime"),
+  trainingSummary: document.querySelector("#training-summary"),
+  trainingEpisodes: document.querySelector("#training-episodes"),
+  trainingSuccessEpisodes: document.querySelector("#training-success-episodes"),
+  trainingSuccessRate: document.querySelector("#training-success-rate"),
+  trainingFinalReturn: document.querySelector("#training-final-return"),
+  trainingBestReturn: document.querySelector("#training-best-return"),
+  trainingEpsilonFinal: document.querySelector("#training-epsilon-final"),
 };
 
 const state = {
+  scenes: [],
+  currentSceneId: "basic",
   defaultMapState: null,
   currentMapState: null,
   uiMode: UI_MODES.obstacle,
@@ -48,6 +58,29 @@ function coordinateKey(position) {
   return `${position[0]}-${position[1]}`;
 }
 
+function getNodeDetail(searchResult, position) {
+  return searchResult.node_details?.[coordinateKey(position)] ?? null;
+}
+
+function getDetailKey(algorithm) {
+  if (algorithm === "astar" || algorithm === "astar_apf") {
+    return "f_score";
+  }
+
+  if (algorithm === "dijkstra") {
+    return "cost";
+  }
+
+  return null;
+}
+
+function getCellRenderOptions(searchResult, position) {
+  return {
+    nodeDetail: getNodeDetail(searchResult, position),
+    detailKey: getDetailKey(searchResult.algorithm),
+  };
+}
+
 function setMode(nextMode) {
   state.uiMode = nextMode;
   elements.modeObstacleButton.classList.toggle(
@@ -59,6 +92,7 @@ function setMode(nextMode) {
 }
 
 function setControlsDisabled(disabled) {
+  elements.sceneSelect.disabled = disabled;
   elements.algorithmSelect.disabled = disabled;
   elements.modeObstacleButton.disabled = disabled;
   elements.modeStartButton.disabled = disabled;
@@ -82,6 +116,44 @@ function resetResultPanel() {
   elements.resultPathLength.textContent = RESULT_PLACEHOLDER.pathLength;
   elements.resultVisitedCount.textContent = RESULT_PLACEHOLDER.visitedCount;
   elements.resultRuntime.textContent = RESULT_PLACEHOLDER.runtime;
+  hideTrainingSummary();
+}
+
+function formatPercent(value) {
+  return `${(value * 100).toFixed(1)}%`;
+}
+
+function formatTrainingNumber(value) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(3);
+}
+
+function hideTrainingSummary() {
+  elements.trainingSummary.hidden = true;
+}
+
+function updateTrainingSummary(trainingSummary) {
+  if (!trainingSummary) {
+    hideTrainingSummary();
+    return;
+  }
+
+  elements.trainingEpisodes.textContent = String(trainingSummary.episodes);
+  elements.trainingSuccessEpisodes.textContent = String(
+    trainingSummary.success_episodes,
+  );
+  elements.trainingSuccessRate.textContent = formatPercent(
+    trainingSummary.success_rate,
+  );
+  elements.trainingFinalReturn.textContent = formatTrainingNumber(
+    trainingSummary.final_return,
+  );
+  elements.trainingBestReturn.textContent = formatTrainingNumber(
+    trainingSummary.best_return,
+  );
+  elements.trainingEpsilonFinal.textContent = formatTrainingNumber(
+    trainingSummary.epsilon_final,
+  );
+  elements.trainingSummary.hidden = false;
 }
 
 function updateResultPanel(result) {
@@ -90,6 +162,7 @@ function updateResultPanel(result) {
   elements.resultPathLength.textContent = String(result.metrics.path_length);
   elements.resultVisitedCount.textContent = String(result.metrics.visited_count);
   elements.resultRuntime.textContent = `${(result.metrics.runtime * 1000).toFixed(3)} ms`;
+  updateTrainingSummary(result.training_summary);
 }
 
 function setErrorResult(message) {
@@ -98,6 +171,7 @@ function setErrorResult(message) {
   elements.resultPathLength.textContent = "-";
   elements.resultVisitedCount.textContent = "-";
   elements.resultRuntime.textContent = "-";
+  hideTrainingSummary();
 }
 
 function getSpeedLabel(value) {
@@ -108,6 +182,30 @@ function getSpeedLabel(value) {
 
 function updateSpeedLabel() {
   elements.speedValue.textContent = getSpeedLabel(elements.speedRange.value);
+}
+
+function renderSceneOptions(scenes) {
+  elements.sceneSelect.innerHTML = "";
+
+  scenes.forEach((scene) => {
+    const option = document.createElement("option");
+    option.value = scene.id;
+    option.textContent = `${scene.name}（${scene.rows}×${scene.cols}）`;
+    option.title = scene.description;
+    elements.sceneSelect.appendChild(option);
+  });
+}
+
+async function loadScene(sceneId) {
+  const mapState = await fetchMap(sceneId);
+  state.currentSceneId = sceneId;
+  state.defaultMapState = cloneMapState(mapState);
+  state.currentMapState = cloneMapState(mapState);
+  elements.sceneSelect.value = sceneId;
+  clearSearchTrace();
+  resetResultPanel();
+  setMode(UI_MODES.obstacle);
+  renderCurrentGrid();
 }
 
 function getAnimationDelay() {
@@ -230,10 +328,11 @@ async function handleSearch() {
       visitedOrder: result.visited_order,
       path: result.path,
       start: state.currentMapState.start,
-      goal: state.currentMapState.goal,
       delay: getAnimationDelay(),
-      markVisited: (position) => markVisited(elements.grid, position),
-      markPath: (position) => markPath(elements.grid, position),
+      markVisited: (position) =>
+        markVisited(elements.grid, position, getCellRenderOptions(result, position)),
+      markPath: (position) =>
+        markPath(elements.grid, position, getCellRenderOptions(result, position)),
       isLatestAnimation: () => currentToken === state.animationToken,
     });
 
@@ -247,6 +346,21 @@ async function handleSearch() {
       state.isAnimating = false;
       setControlsDisabled(false);
     }
+  }
+}
+
+async function handleSceneChange() {
+  if (state.isAnimating) {
+    elements.sceneSelect.value = state.currentSceneId;
+    return;
+  }
+
+  const nextSceneId = elements.sceneSelect.value;
+  try {
+    await loadScene(nextSceneId);
+  } catch (error) {
+    elements.sceneSelect.value = state.currentSceneId;
+    setErrorResult(error.message || "场景地图加载失败，请检查后端服务。");
   }
 }
 
@@ -268,15 +382,16 @@ async function initialize() {
   resetResultPanel();
 
   try {
-    const defaultMap = await fetchDefaultMap();
-    state.defaultMapState = cloneMapState(defaultMap);
-    state.currentMapState = cloneMapState(defaultMap);
-    renderCurrentGrid();
+    const scenes = await fetchScenes();
+    state.scenes = scenes;
+    renderSceneOptions(scenes);
+    await loadScene(state.currentSceneId);
   } catch (error) {
     setErrorResult(error.message || "默认地图加载失败，请先启动后端服务。");
   }
 }
 
+elements.sceneSelect.addEventListener("change", handleSceneChange);
 elements.modeObstacleButton.addEventListener("click", () => setMode(UI_MODES.obstacle));
 elements.modeStartButton.addEventListener("click", () => setMode(UI_MODES.start));
 elements.modeGoalButton.addEventListener("click", () => setMode(UI_MODES.goal));

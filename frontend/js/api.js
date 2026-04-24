@@ -11,8 +11,14 @@ async function parseResponse(response) {
   return data;
 }
 
-export async function fetchDefaultMap() {
-  const response = await fetch(`${API_BASE_URL}/api/map`);
+export async function fetchScenes() {
+  const response = await fetch(`${API_BASE_URL}/api/scenes`);
+  return parseResponse(response);
+}
+
+export async function fetchMap(sceneId = "basic") {
+  const params = new URLSearchParams({ scene_id: sceneId });
+  const response = await fetch(`${API_BASE_URL}/api/map?${params.toString()}`);
   return parseResponse(response);
 }
 

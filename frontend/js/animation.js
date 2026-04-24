@@ -4,18 +4,14 @@ function sleep(delay) {
   });
 }
 
-function shouldSkip(position, start, goal) {
-  return (
-    (position[0] === start[0] && position[1] === start[1]) ||
-    (position[0] === goal[0] && position[1] === goal[1])
-  );
+function isSamePosition(left, right) {
+  return left[0] === right[0] && left[1] === right[1];
 }
 
 export async function playSearchAnimation({
   visitedOrder,
   path,
   start,
-  goal,
   delay,
   markVisited,
   markPath,
@@ -26,8 +22,9 @@ export async function playSearchAnimation({
       return false;
     }
 
-    if (!shouldSkip(position, start, goal)) {
-      markVisited(position);
+    markVisited(position);
+
+    if (!isSamePosition(position, start)) {
       await sleep(delay);
     }
   }
@@ -37,8 +34,9 @@ export async function playSearchAnimation({
       return false;
     }
 
-    if (!shouldSkip(position, start, goal)) {
-      markPath(position);
+    markPath(position);
+
+    if (!isSamePosition(position, start)) {
       await sleep(delay);
     }
   }

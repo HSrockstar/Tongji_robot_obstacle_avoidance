@@ -6,6 +6,7 @@ import heapq
 from time import perf_counter
 
 from backend.algorithms.common import (
+    NodeTraceDetail,
     SearchResult,
     build_metrics,
     manhattan_distance,
@@ -25,6 +26,7 @@ def astar_search(grid_map: GridMap) -> SearchResult:
 
     parent: dict[tuple[int, int], tuple[int, int]] = {}
     g_score = {grid_map.start: 0}
+    node_details = {grid_map.start: NodeTraceDetail(f_score=start_h)}
     closed: set[tuple[int, int]] = set()
     visited_order: list[tuple[int, int]] = []
     success = False
@@ -55,6 +57,10 @@ def astar_search(grid_map: GridMap) -> SearchResult:
             parent[neighbor] = current
             g_score[neighbor] = tentative_g
             heuristic = manhattan_distance(neighbor, grid_map.goal)
+            node_details[neighbor] = NodeTraceDetail(
+                parent=current,
+                f_score=tentative_g + heuristic,
+            )
             order += 1
             heapq.heappush(
                 open_heap,
@@ -69,6 +75,7 @@ def astar_search(grid_map: GridMap) -> SearchResult:
         success=success,
         path=path,
         visited_order=visited_order,
+        node_details=node_details,
         metrics=build_metrics(path, visited_order, runtime),
         message=message,
     )

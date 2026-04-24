@@ -8,12 +8,21 @@ from backend.grid_map import Coordinate, to_coordinate_list
 
 
 @dataclass
+class NodeTraceDetail:
+    parent: Coordinate | None = None
+    f_score: int | None = None
+    cost: int | None = None
+
+
+@dataclass
 class SearchResult:
     success: bool
     path: list[Coordinate]
     visited_order: list[Coordinate]
+    node_details: dict[Coordinate, NodeTraceDetail]
     metrics: dict[str, int | float]
     message: str
+    training_summary: dict[str, int | float] | None = None
 
 
 def reconstruct_path(
@@ -60,3 +69,24 @@ def build_metrics(
 def coordinates_to_lists(points: list[Coordinate]) -> list[list[int]]:
     """将内部路径坐标转换为接口输出格式。"""
     return [to_coordinate_list(point) for point in points]
+
+
+def coordinate_to_key(point: Coordinate) -> str:
+    return f"{point[0]}-{point[1]}"
+
+
+def serialize_node_details(
+    node_details: dict[Coordinate, NodeTraceDetail],
+) -> dict[str, dict[str, list[int] | int | None]]:
+    return {
+        coordinate_to_key(point): {
+            "parent": (
+                to_coordinate_list(detail.parent)
+                if detail.parent is not None
+                else None
+            ),
+            "f_score": detail.f_score,
+            "cost": detail.cost,
+        }
+        for point, detail in node_details.items()
+    }

@@ -4,16 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>机器人避障寻径可视化演示</title>
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./style.css?v=20260424-label-fit" />
   </head>
   <body>
     <div class="page">
       <header class="hero">
         <div>
-          <p class="eyebrow">课程实验基础版</p>
+          <p class="eyebrow">课程实验基础题</p>
           <h1>机器人避障寻径可视化演示</h1>
           <p class="hero-text">
-            支持 BFS 与 A* 算法，展示离散栅格地图上的搜索过程与最终路径。
+            支持 BFS、Dijkstra、A*、A* + 人工势场和 Q-learning 算法，展示离散栅格地图上的搜索过程与最终路径。
           </p>
         </div>
       </header>
@@ -23,10 +23,18 @@
           <h2>控制区</h2>
 
           <label class="field">
+            <span>测试场景</span>
+            <select id="scene-select"></select>
+          </label>
+
+          <label class="field">
             <span>搜索算法</span>
             <select id="algorithm-select">
               <option value="bfs">BFS</option>
+              <option value="dijkstra">Dijkstra</option>
               <option value="astar">A*</option>
+              <option value="astar_apf">A* + 人工势场</option>
+              <option value="q_learning">Q-learning</option>
             </select>
           </label>
 
@@ -102,6 +110,35 @@
                 <dd id="result-runtime">-</dd>
               </div>
             </dl>
+            <div id="training-summary" class="training-summary" hidden>
+              <h3>训练信息</h3>
+              <dl class="result-list">
+                <div>
+                  <dt>训练轮数</dt>
+                  <dd id="training-episodes">-</dd>
+                </div>
+                <div>
+                  <dt>成功轮数</dt>
+                  <dd id="training-success-episodes">-</dd>
+                </div>
+                <div>
+                  <dt>成功率</dt>
+                  <dd id="training-success-rate">-</dd>
+                </div>
+                <div>
+                  <dt>最终回报</dt>
+                  <dd id="training-final-return">-</dd>
+                </div>
+                <div>
+                  <dt>最优回报</dt>
+                  <dd id="training-best-return">-</dd>
+                </div>
+                <div>
+                  <dt>最终探索率</dt>
+                  <dd id="training-epsilon-final">-</dd>
+                </div>
+              </dl>
+            </div>
           </section>
 
           <section class="panel legend-panel">
@@ -119,6 +156,6 @@
       </main>
     </div>
 
-    <script type="module" src="./js/app.js"></script>
+    <script type="module" src="./js/app.js?v=20260424-label-fit"></script>
   </body>
 </html>

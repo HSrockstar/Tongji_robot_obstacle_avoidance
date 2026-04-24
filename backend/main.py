@@ -8,17 +8,30 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.algorithms.astar import astar_search
+from backend.algorithms.astar_apf import astar_apf_search
 from backend.algorithms.bfs import bfs_search
-from backend.algorithms.common import SearchResult, coordinates_to_lists
-from backend.default_map import get_default_map_config
+from backend.algorithms.common import (
+    SearchResult,
+    coordinates_to_lists,
+    serialize_node_details,
+)
+from backend.algorithms.dijkstra import dijkstra_search
+from backend.algorithms.q_learning import q_learning_search
+from backend.default_map import get_map_config, get_scene_summaries
 from backend.grid_map import GridMap
-from backend.schemas import MapResponse, SearchMetrics, SearchRequest, SearchResponse
+from backend.schemas import (
+    MapResponse,
+    SceneSummary,
+    SearchMetrics,
+    SearchRequest,
+    SearchResponse,
+)
 
 
 AlgorithmHandler = Callable[[GridMap], SearchResult]
 
 
-app = FastAPI(title="机器人避障寻径演示 API", version="0.1.0")
+app = FastAPI(title="机器人避障寻路演示 API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -30,7 +43,10 @@ app.add_middleware(
 
 ALGORITHMS: dict[str, AlgorithmHandler] = {
     "bfs": bfs_search,
+    "dijkstra": dijkstra_search,
     "astar": astar_search,
+    "astar_apf": astar_apf_search,
+    "q_learning": q_learning_search,
 }
 
 
@@ -65,14 +81,19 @@ def build_search_response(
         message=result.message,
         path=coordinates_to_lists(result.path),
         visited_order=coordinates_to_lists(result.visited_order),
+        node_details=serialize_node_details(result.node_details),
         metrics=SearchMetrics(**result.metrics),
+        training_summary=result.training_summary,
     )
 
 
 @app.get("/api/map", response_model=MapResponse)
-def get_default_map() -> MapResponse:
-    """返回默认地图。"""
-    config = get_default_map_config()
+def get_default_map(scene_id: str = "basic") -> MapResponse:
+    """返回指定内置场景地图，默认返回基础地图。"""
+    try:
+        config = get_map_config(scene_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="未找到指定场景。") from exc
     grid_map = create_grid_map(
         rows=config["rows"],
         cols=config["cols"],
@@ -91,6 +112,12 @@ def get_default_map() -> MapResponse:
     )
 
 
+@app.get("/api/scenes", response_model=list[SceneSummary])
+def get_scenes() -> list[SceneSummary]:
+    """返回所有内置测试场景摘要。"""
+    return [SceneSummary(**scene) for scene in get_scene_summaries()]
+
+
 @app.post("/api/search", response_model=SearchResponse)
 def run_search(request: SearchRequest) -> SearchResponse:
     """运行指定搜索算法。"""
@@ -98,7 +125,10 @@ def run_search(request: SearchRequest) -> SearchResponse:
     handler = ALGORITHMS.get(algorithm)
 
     if handler is None:
-        raise HTTPException(status_code=400, detail="不支持的算法类型，仅支持 bfs 和 astar。")
+        raise HTTPException(
+            status_code=400,
+            detail="不支持的算法类型，仅支持 bfs、dijkstra、astar、astar_apf 和 q_learning。",
+        )
 
     grid_map = create_grid_map(
         rows=request.rows,
